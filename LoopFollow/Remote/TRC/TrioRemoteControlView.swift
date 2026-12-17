@@ -7,6 +7,7 @@ struct TrioRemoteControlView: View {
     @ObservedObject var viewModel: TrioRemoteControlViewModel
     @ObservedObject private var activeOverrideNote = Observable.shared.override
     @ObservedObject private var activeTempTarget = Observable.shared.tempTarget
+    @ObservedObject private var weekendProfileActive = Observable.shared.weekendProfileActive
     @ObservedObject private var remoteCommands = Storage.shared.remoteCommands
     @Environment(\.presentationMode) var presentationMode
 

@@ -80,6 +80,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         BackgroundRefreshManager.shared.register()
 
+        // Detect Before-First-Unlock launch. isProtectedDataAvailable returns false
+        // for ANY locked-screen background launch, not only post-reboot. Standard
+        // UserDefaults use NSFileProtectionCompleteUntilFirstUserAuthentication —
+        // they stay readable after the first unlock even when the screen is locked.
+        // True BFU (boot before first unlock) is the only case where UserDefaults
+        // is actually inaccessible; in that state every StorageValue reads as its
+        // default — including migrationStep, which is always ≥ 1 for existing users.
+        // Guard against false positives by checking that migrationStep is still 0
+        // (its default), meaning the real value couldn't be read from disk.
+        let protectedDataUnavailable = !UIApplication.shared.isProtectedDataAvailable
+        let bfu = protectedDataUnavailable && Storage.shared.migrationStep.value == 0
+        Storage.shared.needsBFUReload = bfu
+        LogManager.shared.log(category: .general, message: "BFU check: isProtectedDataAvailable=\(!protectedDataUnavailable), migrationStep=\(Storage.shared.migrationStep.value), needsBFUReload=\(bfu)")
+
         // Telemetry mutates rolling history (coldLaunches7d), so defer past a BFU
         // window — poisoned defaults would discard real history. Runs synchronously
         // on a normal launch.
@@ -314,9 +328,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             return
         }
 
-        // Loop's and Trio's replies to remote commands stay in Notification Center to be read later.
-        // Alarms are handled on screen, and a listed alarm's snooze action would act on the current alarm.
-        if content.userInfo["command_status"] != nil {
+        // Trio's answers and "No Confirmation From Trio" stay in Notification Center too: with LoopFollow on screen
+        // the banner goes by in seconds while the remote screen still says to wait for a notification (7 November:
+        // two notices shown at 17:11 and 17:13, neither noticed, and nothing left to find afterwards)
+        if content.userInfo["command_status"] != nil
+            || notification.request.identifier.hasPrefix(TrioAnswerWatch.notificationPrefix)
+        {
             completionHandler([.banner, .list, .sound, .badge])
             return
         }

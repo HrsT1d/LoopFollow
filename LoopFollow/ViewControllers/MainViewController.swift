@@ -72,6 +72,7 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     var basalProfile: [basalProfileStruct] = []
     var basalData: [basalGraphStruct] = []
     var basalScheduleData: [basalGraphStruct] = []
+    var targetScheduleData: [targetGraphStruct] = []
     var bolusData: [bolusGraphStruct] = []
     var smbData: [bolusGraphStruct] = []
     /// Loop only; see `updateLoopInsulinActivity()`.
@@ -87,6 +88,9 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     var statsBasalData: [basalGraphStruct] = []
     var overrideGraphData: [DataStructs.overrideStruct] = []
     var tempTargetGraphData: [DataStructs.tempTargetStruct] = []
+    var untetheredGraphData: [DataStructs.untetheredStruct] = []
+    /// G7 readings the sensor marked unreliable (Trio's "Unreliable Glucose" treatments), oldest first: hollow dots.
+    var unreliableGraphData: [ShareGlucoseData] = []
     var predictionData: [ShareGlucoseData] = []
     var ztPredictionData: [ShareGlucoseData] = []
     var iobPredictionData: [ShareGlucoseData] = []
@@ -321,8 +325,11 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
             .sink { [weak self] _ in
                 self?.updateBGGraphSettings()
                 self?.updateBGGraph()
-                LiveActivityManager.shared.refreshFromCurrentState(reason: "range mode changed")
                 self?.updateStats()
+                #if !targetEnvironment(macCatalyst)
+                    // Recolor the Live Activity for the new range right away.
+                    LiveActivityManager.shared.refreshFromCurrentState(reason: LiveActivityManager.rangeModeChangedReason)
+                #endif
             }
             .store(in: &cancellables)
 
@@ -646,6 +653,10 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     }
 
     @objc func appMovedToBackground() {
+        // Redraw the home screen widget: free while the app is in the foreground,
+        // and it revives a widget whose timeline ran out.
+        WidgetBGStore.reloadWidget()
+
         LogManager.shared.log(
             category: .general,
             message: "App moved to background (refreshType=\(Storage.shared.backgroundRefreshType.value.rawValue), lowPowerMode=\(ProcessInfo.processInfo.isLowPowerModeEnabled), backgroundRefreshStatus=\(Self.describe(UIApplication.shared.backgroundRefreshStatus)), \(ExitDiagnostics.memoryDescription()))"
@@ -839,6 +850,10 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     }
 
     @objc func appCameToForeground() {
+        // Redraw the home screen widget: free while the app is in the foreground,
+        // and it revives a widget whose timeline ran out.
+        WidgetBGStore.reloadWidget()
+
         LogManager.shared.log(category: .general, message: "App came to foreground")
 
         // BFU recovery (StorageReadiness.recover) is driven by AppDelegate before this
@@ -992,11 +1007,13 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
         if bgData.count > 0 {
             let latestBG = bgData[bgData.count - 1].sgv
             if Storage.shared.colorBGText.value {
-                switch UnitSettingsStore.shared.glucoseBand(for: Double(latestBG)) {
-                case .high: Observable.shared.bgTextColor.value = .yellow
-                case .low: Observable.shared.bgTextColor.value = .red
-                case .inRange: Observable.shared.bgTextColor.value = .green
-                }
+                let thresholds = UnitSettingsStore.shared.effectiveThresholds()
+                Observable.shared.bgTextColor.value = dynamicGlucoseColor(
+                    glucoseValue: Double(latestBG),
+                    low: thresholds.low,
+                    target: thresholds.target,
+                    high: thresholds.high
+                )
             } else {
                 Observable.shared.bgTextColor.value = .primary
             }

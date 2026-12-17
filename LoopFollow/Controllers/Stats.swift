@@ -30,7 +30,7 @@ class StatsData {
 
         for i in 0 ..< bgData.count {
             // Set low/range/high counts for pie chart and %'s
-            switch UnitSettingsStore.shared.glucoseBand(for: Double(bgData[i].sgv), thresholds: thresholds) {
+            switch UnitSettingsStore.shared.glucoseBand(for: Double(bgData[i].sgv), thresholds: (low: thresholds.low, high: thresholds.high)) {
             case .low: countLow += 1
             case .high: countHigh += 1
             case .inRange: countRange += 1

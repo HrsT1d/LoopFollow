@@ -10,6 +10,8 @@ public struct ShareGlucoseData: Decodable {
     var sgv: Int
     var date: TimeInterval
     var direction: String?
+    /// A Nightscout "mbg" entry: a reading entered by hand (finger prick), not from the CGM.
+    var isManual = false
     /// Where an LF Hub bundle reading was fetched: "dexcom" or "nightscout".
     var source: String?
 
@@ -30,6 +32,7 @@ public struct ShareGlucoseData: Decodable {
             sgv = Int(glucoseValue.rounded())
         } else if let mbgValue = try? container.decode(Double.self, forKey: .mbg) {
             sgv = Int(mbgValue.rounded())
+            isManual = true
         } else if let mbgValue = try? container.decode(Double.self, forKey: .glucose) {
             sgv = Int(mbgValue.rounded())
         } else {
@@ -42,10 +45,11 @@ public struct ShareGlucoseData: Decodable {
         source = try? container.decodeIfPresent(String.self, forKey: .source)
     }
 
-    public init(sgv: Int, date: TimeInterval, direction: String?, source: String? = nil) {
+    public init(sgv: Int, date: TimeInterval, direction: String?, isManual: Bool = false, source: String? = nil) {
         self.sgv = sgv
         self.date = date
         self.direction = direction
+        self.isManual = isManual
         self.source = source
     }
 }

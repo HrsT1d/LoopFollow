@@ -52,6 +52,9 @@ struct NSProfile: Decodable {
     let startDate: String?
     let createdAt: String?
     let remoteCommands: [String]?
+    /// Trio's Apple Watch app, for a bolus or meal sent straight to the watch while it runs the loop untethered.
+    let watchDeviceToken: String?
+    let watchBundleIdentifier: String?
 
     struct TrioOverrideEntry: Decodable {
         let name: String
@@ -116,6 +119,8 @@ struct NSProfile: Decodable {
         case startDate
         case createdAt = "created_at"
         case remoteCommands
+        case watchDeviceToken
+        case watchBundleIdentifier
         case profileEditLimits
         case scheduledSwitches
         case scheduledSwitchesFingerprint
@@ -144,6 +149,8 @@ extension NSProfile {
         profileEditLimits = try container.decodeIfPresent(LenientDecoded<ProfileEditLimits>.self, forKey: .profileEditLimits)
         scheduledSwitches = try container.decodeIfPresent(LenientDecoded<[LenientDecoded<ScheduledProfileSwitch>]>.self, forKey: .scheduledSwitches)
         scheduledSwitchesFingerprint = try? container.decodeIfPresent(String.self, forKey: .scheduledSwitchesFingerprint)
+        watchDeviceToken = try? container.decodeIfPresent(String.self, forKey: .watchDeviceToken)
+        watchBundleIdentifier = try? container.decodeIfPresent(String.self, forKey: .watchBundleIdentifier)
         profileFingerprints = try? container.decodeIfPresent([String: String].self, forKey: .profileFingerprints)
     }
 }
