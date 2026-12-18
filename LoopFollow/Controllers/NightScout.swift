@@ -30,6 +30,12 @@ extension MainViewController {
         var date: TimeInterval
     }
 
+    // NS Target Data Struct
+    struct targetGraphStruct: Codable {
+        var targetHigh: Double
+        var date: TimeInterval
+    }
+
     // NS Bolus Data  Struct
     struct bolusGraphStruct {
         var value: Double
@@ -37,6 +43,8 @@ extension MainViewController {
         var sgv: Int
         /// The Treatments list entry this dot opens.
         var detail: Treatment? = nil
+        /// Logged as External Insulin, not delivered by the pump.
+        var isExternal: Bool = false
     }
 
     // NS Bolus Data  Struct
@@ -78,6 +86,7 @@ extension MainViewController {
         overrideGraphData.removeAll()
         Observable.shared.override.value = nil
         Observable.shared.overrideEndAt.value = nil
+        Observable.shared.weekendProfileActive.value = false
         updateOverrideGraph()
     }
 

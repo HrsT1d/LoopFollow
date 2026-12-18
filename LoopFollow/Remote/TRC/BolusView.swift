@@ -5,6 +5,26 @@ import HealthKit
 import LocalAuthentication
 import SwiftUI
 
+/// The newest IOB from Nightscout and when the loop reported it, to decide a meal or bolus on.
+struct CurrentIOBSection: View {
+    @ObservedObject private var iob = Observable.shared.iobText
+    @ObservedObject private var loopTime = Storage.shared.lastLoopTime
+
+    var body: some View {
+        Section {
+            HStack {
+                Text("IOB")
+                Spacer()
+                Text("\(iob.value) U")
+                if loopTime.value > 0 {
+                    Text(Date(timeIntervalSince1970: loopTime.value), style: .time)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
 struct BolusView: View {
     @Environment(\.presentationMode) private var presentationMode
 
@@ -31,6 +51,7 @@ struct BolusView: View {
         case statusFailure
         case validation
         case oldCalculationWarning
+        case bolusInProgress
     }
 
     // MARK: - Step/precision helpers driven by stored increment
@@ -66,6 +87,9 @@ struct BolusView: View {
         NavigationView {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Form {
+                    CurrentIOBSection()
+                    BolusInProgressSection(now: context.date)
+
                     recommendedBlocks(now: context.date)
 
                     if !quickPickBoluses.quickPickBoluses.isEmpty {
@@ -116,7 +140,12 @@ struct BolusView: View {
 
                             if steppedAmount > 0 {
                                 bolusAmount = HKQuantity(unit: .internationalUnit(), doubleValue: steppedAmount)
-                                alertType = .confirmBolus
+                                if let estimate = BolusInProgress.current() {
+                                    alertMessage = BolusInProgress.alertMessage(estimate)
+                                    alertType = .bolusInProgress
+                                } else {
+                                    alertType = .confirmBolus
+                                }
                                 showAlert = true
                             }
                         }
@@ -152,6 +181,18 @@ struct BolusView: View {
             }
             .alert(isPresented: $showAlert) {
                 switch alertType {
+                case .bolusInProgress:
+                    return Alert(
+                        title: Text("Bolus Probably Still Running"),
+                        message: Text(alertMessage ?? ""),
+                        primaryButton: .destructive(Text("Send Anyway"), action: {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                alertType = .confirmBolus
+                                showAlert = true
+                            }
+                        }),
+                        secondaryButton: .cancel()
+                    )
                 case .confirmBolus:
                     return Alert(
                         title: Text("Confirm Bolus"),

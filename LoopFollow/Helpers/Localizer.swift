@@ -93,9 +93,12 @@ final class UnitSettingsStore {
         }
     }
 
-    /// Returns the effective low/high thresholds (in mg/dL) for the current range mode.
-    func effectiveThresholds() -> (low: Double, high: Double) {
-        timeInRangeMode.fixedThresholds ?? (Storage.shared.lowLine.value, Storage.shared.highLine.value)
+    /// Returns the effective low/high/target thresholds (in mg/dL) for the current range mode.
+    /// Target is independent of range mode -- it's the center point for the dynamic
+    /// glucose color gradient (mirrors Trio's Target Glucose), adjustable in Settings.
+    func effectiveThresholds() -> (low: Double, high: Double, target: Double) {
+        let range = timeInRangeMode.fixedThresholds ?? (Storage.shared.lowLine.value, Storage.shared.highLine.value)
+        return (range.low, range.high, Storage.shared.targetLine.value)
     }
 
     /// Returns the very low, low, high and very high thresholds (in mg/dL) for
@@ -119,7 +122,9 @@ final class UnitSettingsStore {
 
     /// Band of a mg/dL reading against the selected range (or `thresholds` when given).
     func glucoseBand(for mgdl: Double, thresholds: (low: Double, high: Double)? = nil) -> GlucoseBand {
-        let range = thresholds ?? effectiveThresholds()
+        // this branch's effectiveThresholds also carries the target, for the dynamic colors
+        let fallback = effectiveThresholds()
+        let range = thresholds ?? (low: fallback.low, high: fallback.high)
         return GlucoseBand.of(mgdl, low: range.low, high: range.high, mmol: glucoseUnit == .mmolL)
     }
 

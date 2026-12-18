@@ -108,6 +108,20 @@ protocol CurrentGlucoseStateProviding {
 
     /// True when the Live Activity is within renewalWarning seconds of its deadline.
     var showRenewalOverlay: Bool { get }
+
+    // MARK: - History
+
+    /// Recent glucose history for the Lock Screen mini graph (last ~6 hours).
+    var history: [LAHistoryPoint] { get }
+
+    // MARK: - Watch mode
+
+    /// Since when Trio's Apple Watch app has had the pump, Unix epoch seconds; nil when it hasn't.
+    var watchModeSince: TimeInterval? { get }
+}
+
+extension CurrentGlucoseStateProviding {
+    var watchModeSince: TimeInterval? { nil }
 }
 
 // MARK: - Builder
@@ -174,10 +188,12 @@ enum GlucoseSnapshotBuilder {
             iageInsertTime: provider.iageInsertTime,
             minBgMgdl: provider.minBgMgdl,
             maxBgMgdl: provider.maxBgMgdl,
+            history: provider.history,
             unit: preferredUnit,
             isNotLooping: provider.isNotLooping,
             cgmSensorState: provider.cgmSensorState,
             showRenewalOverlay: provider.showRenewalOverlay,
+            watchModeSince: provider.watchModeSince,
         )
     }
 }

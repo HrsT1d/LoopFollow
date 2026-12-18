@@ -45,6 +45,11 @@ class AlarmManager {
     }
 
     @MainActor func checkAlarms(data: AlarmData) {
+        // Don't evaluate against stale pre-unlock state before the BFU reload runs.
+        if Storage.shared.needsBFUReload {
+            LogManager.shared.log(category: .alarm, message: "Skipping alarm check — BFU reload pending", isDebug: true)
+            return
+        }
         let now = Date()
         #if !targetEnvironment(macCatalyst)
             if #available(iOS 26, *), UIApplication.shared.applicationState == .active {

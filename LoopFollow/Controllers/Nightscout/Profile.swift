@@ -144,5 +144,7 @@ extension MainViewController {
         if Storage.shared.graphBasal.value {
             updateBasalScheduledGraph()
         }
+        // the target line comes from the same profile, so it is rebuilt with the basal line (also on the first BG render)
+        updateTargetScheduleData()
     }
 }
