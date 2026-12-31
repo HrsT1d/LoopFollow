@@ -163,8 +163,7 @@ extension MainViewController {
             case "Untethered Watch":
                 untethered.append(entry)
             case "Unreliable Glucose":
-                // tester/watchmode: unreliable readings are not shown
-                break
+                unreliable.append(entry)
             case "Note":
                 note.append(entry)
             case "BG Check":
